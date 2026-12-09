@@ -6,7 +6,7 @@ on:
       count_per_worker:
         description: 'Items per worker'
         required: true
-        default: '25'
+        default: '100'
 
 jobs:
   worker:
