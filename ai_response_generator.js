@@ -5,6 +5,42 @@ const path = require('path');
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
 
+function defaultLog(msg, isWarn = false) {
+  const wid = process.env.WORKER_ID;
+  const tw = process.env.TOTAL_WORKERS;
+  const prefix = wid ? `[W${wid}/${tw || 1}] ` : '';
+  if (isWarn) {
+    console.warn(`${prefix}${msg}`);
+  } else {
+    console.log(`${prefix}${msg}`);
+  }
+}
+
+async function fetchWithRetry(url, fetchOptions, { maxRetries = 2, baseDelayMs = 800, timeoutMs = 15000, logFn = defaultLog } = {}) {
+  let lastErr;
+  for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+    try {
+      const response = await fetch(url, {
+        ...fetchOptions,
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+      if (response.status === 429 || response.status >= 500) {
+        throw new Error(`HTTP ${response.status} ${response.statusText}`);
+      }
+      return response;
+    } catch (err) {
+      lastErr = err;
+      if (attempt <= maxRetries) {
+        const jitter = Math.floor(Math.random() * 500);
+        const delayMs = baseDelayMs * Math.pow(2, attempt - 1) + jitter;
+        logFn(`[AI Generator] Transient request error (${err.message}). Retrying in ${delayMs}ms (attempt ${attempt}/${maxRetries})...`, true);
+        await new Promise(r => setTimeout(r, delayMs));
+      }
+    }
+  }
+  throw lastErr;
+}
+
 // Diverse Nepal Persona Archetypes across different cities, backgrounds, ages, and focuses
 const PERSONA_PROFILES = [
   {
@@ -472,11 +508,13 @@ function synthesizeDynamicText(type) {
 }
 
 // Online AI Generator using Gemini API or OpenAI if key is present; otherwise uses combinatorial synthesizer
-async function generateWithOnlineAI(prompt, topic, fallbackType) {
+async function generateWithOnlineAI(prompt, topic, fallbackType, options = {}) {
+  const logFn = options.logFn || defaultLog;
+
   if (GEMINI_API_KEY) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`;
-      const response = await fetch(url, {
+      const response = await fetchWithRetry(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -486,16 +524,16 @@ async function generateWithOnlineAI(prompt, topic, fallbackType) {
             }]
           }]
         })
-      });
+      }, { logFn });
       const data = await response.json();
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
       if (text && text.length > 8) return text.replace(/^["']|["']$/g, '');
     } catch (e) {
-      console.warn(`[AI Generator] Online Gemini request failed: ${e.message}`);
+      logFn(`[AI Generator] Online Gemini request failed: ${e.message}`, true);
     }
   } else if (OPENAI_API_KEY) {
     try {
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      const response = await fetchWithRetry('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -510,12 +548,12 @@ async function generateWithOnlineAI(prompt, topic, fallbackType) {
           max_tokens: 60,
           temperature: 0.95
         })
-      });
+      }, { logFn });
       const data = await response.json();
       const text = data?.choices?.[0]?.message?.content?.trim();
       if (text && text.length > 8) return text.replace(/^["']|["']$/g, '');
     } catch (e) {
-      console.warn(`[AI Generator] Online OpenAI request failed: ${e.message}`);
+      logFn(`[AI Generator] Online OpenAI request failed: ${e.message}`, true);
     }
   }
 
@@ -526,39 +564,45 @@ async function generateWithOnlineAI(prompt, topic, fallbackType) {
  * Generate a complete, unique, and coherent response profile for the survey.
  * All choices are dynamically randomized per run, while strictly pinning Nepal.
  */
-async function generateUniqueSurveyResponses() {
+async function generateUniqueSurveyResponses(options = {}) {
+  const logFn = options.logFn || defaultLog;
   const persona = getRandomElement(PERSONA_PROFILES);
-  console.log(`\n🎭 Generated Random Submission Persona: [${persona.role}] (${persona.country}, Age: ${persona.age}, Gender: ${persona.gender})`);
+  logFn(`🎭 Generated Random Submission Persona: [${persona.role}] (${persona.country}, Age: ${persona.age}, Gender: ${persona.gender})`);
 
   // Dynamically generate unique AI answers for all text fields
   const q26Text = await generateWithOnlineAI(
     `What concrete action should universities and companies take to secure the future of work for youth? Focus on ${persona.focus}.`,
     "future_of_work_demand",
-    "future_of_work_demand"
+    "future_of_work_demand",
+    { logFn }
   );
 
   const q38Text = await generateWithOnlineAI(
     `What single priority action should governments take to increase youth leadership?`,
     "youth_leadership_action",
-    "youth_leadership_action"
+    "youth_leadership_action",
+    { logFn }
   );
 
   const q59Text = await generateWithOnlineAI(
     `Faced with current global context in 2026, what is your primary demand for international institutions and world leaders?`,
     "world_leader_speech",
-    "world_leader_speech"
+    "world_leader_speech",
+    { logFn }
   );
 
   const q60Text = await generateWithOnlineAI(
     `If you could change ONE thing about the way your generation is perceived by institutions, what would it be?`,
     "youth_vision_summary",
-    "youth_vision_summary"
+    "youth_vision_summary",
+    { logFn }
   );
 
   const q61Text = await generateWithOnlineAI(
     `What do you believe is the single most urgent challenge young people face globally in 2026, and why?`,
     "urgent_challenge",
-    "urgent_challenge"
+    "urgent_challenge",
+    { logFn }
   );
 
   // Dynamic Ratings with randomized human variation (1 to 5)

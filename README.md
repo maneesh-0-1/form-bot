@@ -75,7 +75,7 @@ node autonomous_runner.js --headed
 ### Custom Submission Count:
 ```bash
 # Run 10 submissions in headed mode
-node autonomous_runner.js --headed --count 10
+node autonomous_runner.js --headed --count 267
 
 # Run 5 submissions in headless mode
 node autonomous_runner.js --count 5
@@ -85,6 +85,13 @@ node autonomous_runner.js --count 5
 ```bash
 node autonomous_runner.js --headed --dry-run --count 1
 ```
+
+---
+
+## 🛡️ Autonomous Recovery & Stuck Handling
+
+* **Step Backward & Retry**: If the automation encounters an issue advancing forward on any specific question (e.g. dynamic overlay or validation stall), it automatically dismisses open overlays, moves **1 step backward** via previous navigation, returns forward, and retries the question.
+* **Auto-Close & Refill**: If the question remains persistently stuck after the backward retry, the runner automatically takes a debug screenshot, **closes the browser/form entirely**, and starts fresh to **refill the submission from scratch** (up to 5 refill attempts per submission index), ensuring no responses are dropped or left incomplete.
 
 ---
 

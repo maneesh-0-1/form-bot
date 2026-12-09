@@ -6,3 +6,5 @@ debug_screenshots/
 .env.local
 .DS_Store
 Thumbs.db
+scratch/
+worker_state/
