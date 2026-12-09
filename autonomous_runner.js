@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { generateUniqueSurveyResponses, generateWithOnlineAI, synthesizeDynamicText } = require('./ai_response_generator');
+const { generateUniqueSurveyResponses, generateWithOnlineAI, synthesizeDynamicText, generateRealisticEmail } = require('./ai_response_generator');
 
 const FORM_URL = process.env.FORM_URL || 'https://form.typeform.com/to/zx9C41uZ';
 
@@ -584,7 +584,7 @@ async function fillSingleForm(runIndex, totalRuns, options = {}) {
     // --- Section 1: Demographics ---
     { match: /consent to participate/i, type: 'radio', target: 'Yes, I consent', isConsent: true },
     { match: /agree to be contacted/i, type: 'radio', target: answers.contact },
-    { match: /please write your email/i, type: 'email', target: `nepalyouth${Math.floor(Math.random() * 8999 + 1000)}@gmail.com` },
+    { match: /please write your email|email address|enter your email|your email/i, type: 'email', target: answers.email },
     { match: /what is your age/i, type: 'radio', target: answers.age },
     { match: /what is your gender/i, type: 'radio', target: answers.gender },
     { match: /where are you from/i, type: 'dropdown', target: 'Nepal', isCountry: true },
@@ -901,7 +901,7 @@ async function fillSingleForm(runIndex, totalRuns, options = {}) {
         const isEmail = activeItem.type === 'email';
         let textToFill = '';
         if (isEmail) {
-          textToFill = `nepalyouth${Math.floor(Math.random() * 8999 + 1000)}@gmail.com`;
+          textToFill = activeItem.target || generateRealisticEmail();
         } else {
           const qTitle = (blockInfo.rawTitle || blockInfo.text || '').toLowerCase();
           if (qTitle.includes('urgent action') || qTitle.includes('demand from companies')) {
@@ -1080,7 +1080,8 @@ async function fillSingleForm(runIndex, totalRuns, options = {}) {
             return counters[0]?.el.closest('[data-qa*="blocktype"], section, form, div[data-block-type], div[data-qa-block="true"]') || document.body;
           })();
 
-          if (activeBlock.querySelector('textarea, input[type="text"], input[type="email"]')) return 'text';
+          if (activeBlock.querySelector('input[type="email"]')) return 'email';
+          if (activeBlock.querySelector('textarea, input[type="text"]')) return 'text';
           const sortableCount = activeBlock.querySelectorAll('[aria-roledescription="sortable"]').length;
           if (sortableCount > 0) {
             return activeBlock.querySelectorAll('[data-qa="block"]').length >= 2 ? 'matrix' : 'ranking';
@@ -1095,6 +1096,8 @@ async function fillSingleForm(runIndex, totalRuns, options = {}) {
 
         if (widgetType === 'rating') {
           activeItem = { type: 'rating', target: '4' };
+        } else if (widgetType === 'email') {
+          activeItem = { type: 'email', target: answers.email || generateRealisticEmail() };
         } else if (widgetType === 'text') {
           const generatedText = await generateWithOnlineAI(
             `Answer question: ${before.title}`,

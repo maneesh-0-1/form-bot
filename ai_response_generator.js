@@ -617,6 +617,7 @@ async function generateUniqueSurveyResponses(options = {}) {
       // Demographics - Strictly Nepal
       consent: "Yes, I consent",
       contact: Math.random() > 0.4 ? "Yes" : "No",
+      email: generateRealisticEmail(),
       age: getRandomElement(["18–21", "22–25", "26–30", "Under 18"]),
       gender: getRandomElement(["Woman", "Man", "Non-binary / gender diverse", "Prefer not to say"]),
       originCountry: "Nepal",
@@ -695,10 +696,42 @@ async function generateUniqueSurveyResponses(options = {}) {
   };
 }
 
+const HUMAN_FIRST_NAMES = [
+  'aarav', 'pratik', 'sabin', 'rohan', 'anisha', 'srijana', 'bibek', 'nisha',
+  'kiran', 'dipesh', 'ashish', 'sujan', 'manish', 'priya', 'sandesh', 'pooja',
+  'bikash', 'ritika', 'sumit', 'shruti', 'nikhil', 'laxmi', 'kabita', 'samir',
+  'anish', 'diya', 'rajesh', 'sneha', 'prakash', 'anita', 'sagar', 'asmita',
+  'suraj', 'shreya', 'arjun', 'neha', 'karan', 'nikita', 'ujjwal', 'maya',
+  'rahul', 'kavita', 'nischal', 'sweta', 'adarsha', 'binod', 'samiksha', 'suman'
+];
+
+const HUMAN_LAST_NAMES = [
+  'sharma', 'thapa', 'adhikari', 'gurung', 'tamang', 'karki', 'bhattarai', 'shrestha',
+  'poudel', 'rai', 'magar', 'joshi', 'pandey', 'acharya', 'basnet', 'khadka',
+  'koirala', 'subedi', 'regmi', 'neupane', 'dahal', 'bhandari', 'lama', 'ghimire',
+  'chaudhary', 'parajuli', 'pokhrel', 'sapkota', 'riyal', 'khanal', 'bista', 'maharjan'
+];
+
+const EMAIL_DOMAINS = ['gmail.com', 'gmail.com', 'gmail.com', 'gmail.com', 'yahoo.com', 'outlook.com'];
+
+function generateRealisticEmail() {
+  const first = getRandomElement(HUMAN_FIRST_NAMES);
+  const last = getRandomElement(HUMAN_LAST_NAMES);
+  const num = Math.floor(Math.random() * 99) + 1; // 1 or 2 digits (1-99)
+  const domain = getRandomElement(EMAIL_DOMAINS);
+  const style = Math.floor(Math.random() * 4);
+
+  if (style === 0) return `${first}.${last}${num}@${domain}`;
+  if (style === 1) return `${first}${last}${num}@${domain}`;
+  if (style === 2) return `${first}_${last}${num}@${domain}`;
+  return `${first}${num}@${domain}`;
+}
+
 module.exports = {
   PERSONA_PROFILES,
   TEXT_COMPONENTS,
   generateUniqueSurveyResponses,
   generateWithOnlineAI,
-  synthesizeDynamicText
+  synthesizeDynamicText,
+  generateRealisticEmail
 };
